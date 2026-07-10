@@ -1,0 +1,12 @@
+{
+  "name": "uber-scrapper",
+  "version": "1.0.0",
+  "description": "This program is simple application of uber order scrapping from the canadian uber platform",
+  "license": "ISC",
+  "author": "Rutwik Kikani",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  }
+}
