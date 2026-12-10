@@ -13,6 +13,7 @@
   button.stop { background:#d33; }
   .hidden { display:none; }
   .partial { background:rgba(242,166,0,.15); border-radius:6px; padding:6px 8px; margin:6px 0; }
+  .partial button { margin-top:6px; }
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
   #status { color:var(--muted); margin:6px 0; min-height:1.2em; }
   .year { border:1px solid var(--line); border-radius:8px; margin:8px 0; }
@@ -29,8 +30,7 @@
   <div class="row">
     <button id="scan">Scan my orders</button>
     <button id="stop" class="stop hidden">Stop</button>
-    <button id="csv" class="secondary" disabled>Download CSV</button>
-    <button id="dash" class="secondary" disabled title="Saves ubereats-dashboard-data.json for dashboard/index.html">Export for dashboard</button>
+    <button id="csv" class="secondary hidden" disabled>Download CSV</button>
     <label><input type="checkbox" id="cancelled"> include cancelled</label>
   </div>
   <div id="status"></div>

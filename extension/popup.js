@@ -18,15 +18,15 @@ function show(scan) {
   // state) or start a fresh scan instead of waiting.
   const stoppingFor = running && scan.stopping ? Date.now() - (scan.stoppingAt || 0) : 0;
   $('scan').disabled = !!running && stoppingFor < 15000;
-  $('scan').textContent = scan && scan.state === 'done' ? 'Scan again' : 'Scan my orders';
+  // After any finished scan, stopped ones included, offer a fresh full scan.
+  $('scan').textContent = scan && !running && (scan.state === 'done' || scan.state === 'error') ? 'Scan again' : 'Scan my orders';
   $('stop').classList.toggle('hidden', !running);
   $('stop').disabled = !!(running && scan.stopping && stoppingFor < 5000);
   $('stop').textContent = running && scan.stopping && stoppingFor < 5000 ? 'Stopping…' : 'Stop';
   // Results belong to finished scans only; never leave old ones under a running state.
   if (!scan || scan.state !== 'done') {
     $('out').innerHTML = '';
-    $('csv').disabled = true;
-    $('dash').disabled = true;
+    $('csv').disabled = true; $('csv').classList.add('hidden');
   }
   if (!scan) {
     setStatus('Click Scan. It runs in the background, so you can close this popup.');
@@ -48,15 +48,16 @@ function show(scan) {
     lastOrders = r.orders.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
     const cancelled = lastOrders.filter((o) => o.cancelled).length;
     const when = new Date(scan.finishedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
-    setStatus(`${lastOrders.length} orders via ${r.source === 'api' ? 'orders API' : 'page list'}` +
-      (cancelled ? ` (${cancelled} cancelled)` : '') + ` · scanned ${when}`);
-    $('csv').disabled = false;
-    $('dash').disabled = false;
+    setStatus((r.stopped ? `Stopped · ${lastOrders.length} orders scanned so far` : `${lastOrders.length} orders via ${r.source === 'api' ? 'orders API' : 'page list'}`) +
+      (cancelled ? ` (${cancelled} cancelled)` : '') + ` · ${when}`);
+    $('csv').disabled = false; $('csv').classList.remove('hidden');
     render();
     if (r.stopped) {
       // Orders come newest first, so a stopped scan covers the most recent stretch.
       const oldest = new Date(Math.min(...lastOrders.map((o) => Date.parse(o.date))));
-      $('out').insertAdjacentHTML('afterbegin', `<div class="partial"><b>Partial scan</b>: stopped early, so this covers only your orders since ${oldest.toLocaleDateString('en-CA', { dateStyle: 'medium' })}. Download CSV saves these ${lastOrders.length}.</div>`);
+      $('out').insertAdjacentHTML('afterbegin', `<div class="partial"><b>Partial scan</b>: you stopped it, so this covers only your orders since ${oldest.toLocaleDateString('en-CA', { dateStyle: 'medium' })}. Click <b>Scan again</b> for your full history.
+        <div><button id="csv-partial">Download these ${lastOrders.length} orders (CSV)</button></div></div>`);
+      $('csv-partial').addEventListener('click', downloadCsv);
     }
   } else {
     setStatus('The last scan was interrupted. Click Scan to try again.');
@@ -100,7 +101,17 @@ function downloadCsv() {
     const d = new Date(iso);
     return `${d.toLocaleDateString('en-CA')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
-  const rows = [['date', 'placed_at', 'delivered_at', 'delivery_minutes', 'store', 'branch', 'items', 'total', 'currency', 'cancelled', 'order_id']].concat(
+  // Receipt lines in dollars. Blank when the scan had no breakdown (page-list
+  // fallback, or a scan saved by an older version of the extension).
+  const amt = (v) => (typeof v === 'number' ? v.toFixed(2) : '');
+  const hasBreakdown = (o) => typeof o.subtotal === 'number';
+  // Whatever the receipt shows outside those groups (offers, credits,
+  // adjustments), so each row adds up to total.
+  const other = (o) => (hasBreakdown(o)
+    ? (Math.round((o.total - o.subtotal - o.tax - o.fees - o.discounts - o.tip) * 100) / 100).toFixed(2) : '');
+  const rows = [['date', 'placed_at', 'delivered_at', 'delivery_minutes', 'store', 'branch', 'items', 'item_count',
+    'subtotal', 'tax', 'fees', 'membership_discounts', 'tip', 'offers_and_adjustments', 'total', 'currency',
+    'fulfillment', 'cancelled', 'order_id']].concat(
     lastOrders.map((o) => [
       new Date(o.date).toLocaleDateString('en-CA'),
       local(o.placedAt),
@@ -109,8 +120,16 @@ function downloadCsv() {
       o.store,
       o.branch || '',
       o.items || '',
+      o.itemList ? o.itemList.reduce((n, s) => n + (parseInt(s, 10) || 1), 0) : '',
+      amt(o.subtotal),
+      amt(o.tax),
+      amt(o.fees),
+      amt(o.discounts),
+      amt(o.tip),
+      other(o),
       o.total.toFixed(2),
       o.currency,
+      o.fulfillment || '',
       o.cancelled,
       o.id,
     ])
@@ -123,34 +142,10 @@ function downloadCsv() {
   a.click();
 }
 
-// Saves every order (cancelled included; the dashboard filters) in the format
-// dashboard/index.html reads: open the dashboard and use "Load data file…".
-function exportForDashboard() {
-  const rows = lastOrders.map((o) => ({
-    placed: o.placedAt || '',
-    done: o.completedAt != null ? o.completedAt : o.date, // older scans have no completedAt
-    store: o.store,
-    total: o.total,
-    cancelled: o.cancelled,
-    items: o.itemList || (o.items ? o.items.split('; ') : []),
-    sub: o.subtotal || 0,
-    tax: o.tax || 0,
-    fees: o.fees || 0,
-    disc: o.discounts || 0,
-    tip: o.tip || 0,
-    ful: o.fulfillment || '',
-  }));
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(rows)], { type: 'application/json' }));
-  a.download = 'ubereats-dashboard-data.json';
-  a.click();
-}
-
 $('scan').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   $('out').innerHTML = '';
-  $('csv').disabled = true;
-  $('dash').disabled = true;
+  $('csv').disabled = true; $('csv').classList.add('hidden');
   chrome.runtime.sendMessage({ type: 'start', tabId: tab.id });
 });
 $('stop').addEventListener('click', () => {
@@ -160,7 +155,6 @@ $('stop').addEventListener('click', () => {
 });
 $('cancelled').addEventListener('change', () => lastOrders.length && chrome.storage.local.get('scan').then(({ scan }) => show(scan)));
 $('csv').addEventListener('click', downloadCsv);
-$('dash').addEventListener('click', exportForDashboard);
 
 chrome.storage.onChanged.addListener((changes) => { if (changes.scan) show(changes.scan.newValue); });
 chrome.storage.local.get('scan').then(({ scan }) => {

@@ -50,7 +50,10 @@ async function stopScan() {
     await chrome.scripting.executeScript({
       target: { tabId: scanTabId },
       world: 'MAIN',
-      func: () => { window.__uberSpendStop = true; },
+      func: () => {
+        window.__uberSpendStop = true;
+        if (window.__uberSpendAbort) window.__uberSpendAbort(); // cancel the page being fetched
+      },
     }).catch(() => {}); // tab gone or not injected yet: the checks below catch it
   }
 }

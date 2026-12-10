@@ -23,18 +23,20 @@ Shows how much you spend on Uber Eats, grouped by year and month, using your sig
    | `delivery_minutes` | Minutes from placing to delivery (blank for cancelled or never-completed orders) |
    | `store` / `branch` | Restaurant name and that location's address |
    | `items` | `1× Name; 2× Name` (calorie tags removed; item prices left out because they exclude add-ons and don't sum to the subtotal) |
+   | `item_count` | Total quantity across the items |
+   | `subtotal`, `tax`, `fees`, `membership_discounts`, `tip` | The receipt breakdown. Fees include service and delivery fees and their taxes; discounts are negative |
+   | `offers_and_adjustments` | Everything else on the receipt (offers, credits, adjustments), so each row adds up to `total` |
    | `total` | What you paid, as shown on the orders list |
+   | `fulfillment` | Uber's delivery type, e.g. `DELIVERY` |
    | `currency`, `cancelled`, `order_id` | |
+
+   The breakdown columns are blank if the scan fell back to reading the page's list instead of Uber's data.
 
 Cancelled orders are excluded unless you tick "include cancelled".
 
 ## Dashboard
 `dashboard/index.html` is a local spending dashboard: monthly and yearly spend, spend by food category, top restaurants, where the money goes (food, fees, tax, tip, discounts) and when you order. It has a year filter, a table view under each chart, and light and dark mode.
 
-To refresh it:
-1. In the extension, scan, then click **Export for dashboard**. It saves `ubereats-dashboard-data.json`, with every order and its receipt breakdown.
-2. Open `dashboard/index.html` in Chrome and click **Load data file…**, or drop the file onto the page.
-
-The dashboard also loads `dashboard/data.local.js` on its own if that file exists (`window.UBER_ORDERS = [...]`). Both that file and the export are git-ignored, so your order data stays out of git. An export from a stopped scan covers only your most recent orders.
+The dashboard loads `dashboard/data.local.js` if that file exists (`window.UBER_ORDERS = [...]`), or an `ubereats-dashboard-data.json` file you open with **Load data file…** or drop onto the page. Both are git-ignored, so your order data stays out of git. The extension's **Export for dashboard** button is removed for now, so there's currently no one-click way to make a new data file.
 
 Restaurants are grouped into categories by name (`CATEGORIES` at the top of the script). A new restaurant that matches no pattern lands in "Desserts & other", so add it to the right pattern there.

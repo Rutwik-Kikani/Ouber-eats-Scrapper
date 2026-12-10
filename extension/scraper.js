@@ -11,9 +11,11 @@ async function scrapeUberEatsOrders() {
   const errors = [];
   // Progress goes to the page window; relay.js forwards it to the background worker.
   const progress = (n) => window.postMessage({ source: 'uber-spend', type: 'progress', n }, '*');
-  // The Stop button sets this flag (background.js -> stopScan). The scan
-  // checks it before each page and returns whatever it has read so far.
+  // The Stop button (background.js -> stopScan) sets this flag and cancels the
+  // request in flight, so the scan returns what it has read so far at once.
   window.__uberSpendStop = false;
+  const abortCtl = new AbortController();
+  window.__uberSpendAbort = () => abortCtl.abort();
   const stopRequested = () => window.__uberSpendStop === true;
   let stopped = false;
 
@@ -27,14 +29,21 @@ async function scrapeUberEatsOrders() {
     let last = '';
     for (let page = 0; page < 2000; page++) {
       if (stopRequested()) { stopped = true; break; }
-      const res = await fetch('/_p/api/getPastOrdersV1?localeCode=' + locale, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'content-type': 'application/json', 'x-csrf-token': 'x' },
-        body: JSON.stringify({ lastWorkflowUUID: last }),
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const json = await res.json();
+      let json;
+      try {
+        const res = await fetch('/_p/api/getPastOrdersV1?localeCode=' + locale, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'content-type': 'application/json', 'x-csrf-token': 'x' },
+          body: JSON.stringify({ lastWorkflowUUID: last }),
+          signal: abortCtl.signal,
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        json = await res.json();
+      } catch (e) {
+        if (stopRequested()) { stopped = true; break; } // cancelled by Stop: keep what we have
+        throw e;
+      }
       const data = json.data || {};
       const map = data.ordersMap || {};
       const ids = data.orderUuids || Object.keys(map);
