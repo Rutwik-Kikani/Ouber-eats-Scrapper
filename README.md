@@ -1,2 +1,19 @@
 # Ouber-Scrapper
-Simple Program App for getting the details of the uber orders from the users account
+Shows how much you spend on Uber Eats, grouped by year and month, using your signed-in Chrome session. It never opens individual orders: it only reads the orders list.
+
+## Why a Chrome extension and not a console program
+- **Your session is already there.** The extension runs inside the Chrome where you're signed in, so it needs no login, cookies or password.
+- **A console program can't easily borrow that session.** Chrome 127+ on Windows encrypts cookies so other apps can't read them, and Chrome 136+ blocks remote-debugging (Puppeteer/Playwright) on your normal profile. A console app would need its own browser profile and a separate login, plus 2FA.
+- **It reads only the list.** It calls the same JSON endpoint the orders page uses (`/_p/api/getPastOrdersV1`, ~10 orders per page, paged by the last order's UUID). Uber answers each page in about 2–3 seconds, so ~500 orders take about 2 minutes. If that endpoint changes, it falls back to reading the rendered list and clicking "Show more".
+
+## Install (one time)
+1. Open `chrome://extensions`
+2. Turn on **Developer mode** (top right)
+3. Click **Load unpacked** and pick the `extension/` folder
+
+## Use
+1. Click the extension icon, then **Scan my orders**. It opens https://www.ubereats.com/ca/orders if you aren't on it. Keep the popup open until it finishes; closing it stops the scan.
+2. You get totals per year (expand each year for months, order counts and averages) plus an all-time total.
+3. **Download CSV** saves every order (date, store, total) for Excel or Sheets.
+
+Cancelled orders are excluded unless you tick "include cancelled".

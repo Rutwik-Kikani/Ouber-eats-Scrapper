@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Uber Eats Spending Tracker",
+  "version": "1.0.0",
+  "description": "Totals your Uber Eats spending by year and month from the orders list.",
+  "permissions": ["scripting"],
+  "host_permissions": ["https://www.ubereats.com/*"],
+  "action": {
+    "default_title": "Uber Eats spending",
+    "default_popup": "popup.html"
+  }
+}
