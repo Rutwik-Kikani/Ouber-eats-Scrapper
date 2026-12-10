@@ -12,8 +12,18 @@ Shows how much you spend on Uber Eats, grouped by year and month, using your sig
 3. Click **Load unpacked** and pick the `extension/` folder
 
 ## Use
-1. Click the extension icon, then **Scan my orders**. It opens https://www.ubereats.com/ca/orders if you aren't on it. Keep the popup open until it finishes; closing it stops the scan.
+1. Click the extension icon, then **Scan my orders**. It opens https://www.ubereats.com/ca/orders if you aren't on it. The scan runs in the background, so you can close the popup and keep browsing (leave the Uber Eats tab open). When it finishes, the popup reopens if Chrome is in front, and the icon shows a green ✓ either way. Reopen the popup any time to see progress or the last results.
 2. You get totals per year (expand each year for months, order counts and averages) plus an all-time total.
-3. **Download CSV** saves every order (date, store, total) for Excel or Sheets.
+3. **Download CSV** saves every order for Excel or Sheets, with these columns:
+
+   | Column | Meaning |
+   |---|---|
+   | `date` | Day the order was delivered (local time) |
+   | `placed_at` / `delivered_at` | When you placed it and when it was delivered, `YYYY-MM-DD HH:MM` local time |
+   | `delivery_minutes` | Minutes from placing to delivery (blank for cancelled or never-completed orders) |
+   | `store` / `branch` | Restaurant name and that location's address |
+   | `items` | `1× Name; 2× Name` (calorie tags removed; item prices left out because they exclude add-ons and don't sum to the subtotal) |
+   | `total` | What you paid, as shown on the orders list |
+   | `currency`, `cancelled`, `order_id` | |
 
 Cancelled orders are excluded unless you tick "include cancelled".
