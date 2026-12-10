@@ -33,3 +33,6 @@ coverage/
 tmp/
 temp/
 *.log
+
+# Personal order data exported by the extension
+ubereats-dashboard-data.json
