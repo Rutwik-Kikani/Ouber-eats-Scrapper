@@ -10,6 +10,9 @@
   button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 12px; font-weight:600; cursor:pointer; }
   button.secondary { background:transparent; color:var(--fg); border:1px solid var(--line); }
   button:disabled { opacity:.5; cursor:default; }
+  button.stop { background:#d33; }
+  .hidden { display:none; }
+  .partial { background:rgba(242,166,0,.15); border-radius:6px; padding:6px 8px; margin:6px 0; }
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
   #status { color:var(--muted); margin:6px 0; min-height:1.2em; }
   .year { border:1px solid var(--line); border-radius:8px; margin:8px 0; }
@@ -25,7 +28,9 @@
   <h1>Uber Eats spending</h1>
   <div class="row">
     <button id="scan">Scan my orders</button>
+    <button id="stop" class="stop hidden">Stop</button>
     <button id="csv" class="secondary" disabled>Download CSV</button>
+    <button id="dash" class="secondary" disabled title="Saves ubereats-dashboard-data.json for dashboard/index.html">Export for dashboard</button>
     <label><input type="checkbox" id="cancelled"> include cancelled</label>
   </div>
   <div id="status"></div>

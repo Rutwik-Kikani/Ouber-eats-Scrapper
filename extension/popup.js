@@ -15,18 +15,23 @@ function show(scan) {
   const running = scan && scan.state === 'running' && Date.now() - scan.startedAt < STALE_MS;
   $('scan').disabled = !!running;
   $('scan').textContent = scan && scan.state === 'done' ? 'Scan again' : 'Scan my orders';
+  // Stop shows only while a scan runs; it greys out once pressed.
+  $('stop').classList.toggle('hidden', !running);
+  $('stop').disabled = !!(scan && scan.stopping);
+  $('stop').textContent = scan && scan.stopping ? 'Stopping…' : 'Stop';
   if (!scan) {
     setStatus('Click Scan. It runs in the background, so you can close this popup.');
     return;
   }
   if (running) {
     const secs = Math.round((Date.now() - scan.startedAt) / 1000);
-    setStatus(scan.n ? `Scanning… ${scan.n} orders so far (${secs}s). You can close this popup; it reopens when done.`
-                     : `Scanning… (${secs}s). You can close this popup; it reopens when done.`);
+    if (scan.stopping) setStatus(`Stopping… keeping the ${scan.n || 0} orders read so far.`);
+    else setStatus(scan.n ? `Scanning… ${scan.n} orders so far (${secs}s). Press Stop to keep what's read so far, or close this popup; it reopens when done.`
+                          : `Scanning… (${secs}s). You can close this popup; it reopens when done.`);
     return;
   }
   if (scan.state === 'error') {
-    setStatus(/^Please Login/.test(scan.error) ? scan.error : 'Error: ' + scan.error);
+    setStatus(/^(Please Login|Scan stopped)/.test(scan.error) ? scan.error : 'Error: ' + scan.error);
     return;
   }
   if (scan.state === 'done') {
@@ -37,7 +42,13 @@ function show(scan) {
     setStatus(`${lastOrders.length} orders via ${r.source === 'api' ? 'orders API' : 'page list'}` +
       (cancelled ? ` (${cancelled} cancelled)` : '') + ` · scanned ${when}`);
     $('csv').disabled = false;
+    $('dash').disabled = false;
     render();
+    if (r.stopped) {
+      // Orders come newest first, so a stopped scan covers the most recent stretch.
+      const oldest = new Date(Math.min(...lastOrders.map((o) => Date.parse(o.date))));
+      $('out').insertAdjacentHTML('afterbegin', `<div class="partial"><b>Partial scan</b>: stopped early, so this covers only your orders since ${oldest.toLocaleDateString('en-CA', { dateStyle: 'medium' })}. Download CSV saves these ${lastOrders.length}.</div>`);
+    }
   } else {
     setStatus('The last scan was interrupted. Click Scan to try again.');
   }
@@ -103,14 +114,44 @@ function downloadCsv() {
   a.click();
 }
 
+// Saves every order (cancelled included; the dashboard filters) in the format
+// dashboard/index.html reads: open the dashboard and use "Load data file…".
+function exportForDashboard() {
+  const rows = lastOrders.map((o) => ({
+    placed: o.placedAt || '',
+    done: o.completedAt != null ? o.completedAt : o.date, // older scans have no completedAt
+    store: o.store,
+    total: o.total,
+    cancelled: o.cancelled,
+    items: o.itemList || (o.items ? o.items.split('; ') : []),
+    sub: o.subtotal || 0,
+    tax: o.tax || 0,
+    fees: o.fees || 0,
+    disc: o.discounts || 0,
+    tip: o.tip || 0,
+    ful: o.fulfillment || '',
+  }));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(rows)], { type: 'application/json' }));
+  a.download = 'ubereats-dashboard-data.json';
+  a.click();
+}
+
 $('scan').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   $('out').innerHTML = '';
   $('csv').disabled = true;
+  $('dash').disabled = true;
   chrome.runtime.sendMessage({ type: 'start', tabId: tab.id });
 });
-$('cancelled').addEventListener('change', () => lastOrders.length && render());
+$('stop').addEventListener('click', () => {
+  $('stop').disabled = true;
+  $('stop').textContent = 'Stopping…';
+  chrome.runtime.sendMessage({ type: 'stop' });
+});
+$('cancelled').addEventListener('change', () => lastOrders.length && chrome.storage.local.get('scan').then(({ scan }) => show(scan)));
 $('csv').addEventListener('click', downloadCsv);
+$('dash').addEventListener('click', exportForDashboard);
 
 chrome.storage.onChanged.addListener((changes) => { if (changes.scan) show(changes.scan.newValue); });
 chrome.storage.local.get('scan').then(({ scan }) => {

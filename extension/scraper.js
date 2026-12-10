@@ -11,6 +11,11 @@ async function scrapeUberEatsOrders() {
   const errors = [];
   // Progress goes to the page window; relay.js forwards it to the background worker.
   const progress = (n) => window.postMessage({ source: 'uber-spend', type: 'progress', n }, '*');
+  // The Stop button sets this flag (background.js -> stopScan). The scan
+  // checks it before each page and returns whatever it has read so far.
+  window.__uberSpendStop = false;
+  const stopRequested = () => window.__uberSpendStop === true;
+  let stopped = false;
 
   // ---------- Strategy 1: API used by the orders list ----------
   try {
@@ -21,6 +26,7 @@ async function scrapeUberEatsOrders() {
     // the UUID of the last order it has (paginationData.nextCursor is ignored).
     let last = '';
     for (let page = 0; page < 2000; page++) {
+      if (stopRequested()) { stopped = true; break; }
       const res = await fetch('/_p/api/getPastOrdersV1?localeCode=' + locale, {
         method: 'POST',
         credentials: 'include',
@@ -43,6 +49,7 @@ async function scrapeUberEatsOrders() {
       last = ids[ids.length - 1];
       progress(raw.length);
     }
+    if (!raw.length && stopped) return { source: 'api', orders: [], stopped };
     if (!raw.length) throw new Error('API returned no orders');
 
     // fareInfo.totalPrice is the amount shown on the list, in cents (2210 = $22.10).
@@ -59,10 +66,13 @@ async function scrapeUberEatsOrders() {
         ? Math.round((Date.parse(b.completedAt) - Date.parse(placedAt)) / 60000) : null;
       // "2× Name" per item; calorie tags like "[270.0 Cals]" dropped. Item prices
       // are left out: they exclude customizations, so they don't add up.
-      const items = ((b.shoppingCart && b.shoppingCart.items) || [])
-        .map((i) => `${i.quantity}× ${String(i.title || '').replace(/\s*[\[(][^\])]*cals?[\])]/gi, '').trim()}`)
-        .join('; ');
+      const itemList = ((b.shoppingCart && b.shoppingCart.items) || [])
+        .map((i) => `${i.quantity}× ${String(i.title || '').replace(/\s*[\[(][^\])]*cals?[\])]/gi, '').trim()}`);
       const a = (s.location && s.location.address) || {};
+      // Receipt breakdown (dollars), grouped by checkoutInfo key. Lines outside
+      // these groups (offers, credits, adjustments) make up the rest of total.
+      const ci = (o.fareInfo && o.fareInfo.checkoutInfo) || [];
+      const part = (re) => Math.round(ci.filter((c) => re.test(c.key || '')).reduce((t, c) => t + (Number(c.rawValue) || 0), 0) * 100) / 100;
       return {
         id: b.uuid || '',
         date: b.completedAt || b.lastStateChangeAt || '',
@@ -70,24 +80,34 @@ async function scrapeUberEatsOrders() {
         deliveryMinutes,
         store: (s.title || '').trim(),
         branch: a.eaterFormattedAddress || [a.address1, a.city].filter(Boolean).join(', '),
-        items,
+        items: itemList.join('; '),
+        itemList,
         total: Number.isFinite(cents) ? cents / 100 : null,
         currency: b.currencyCode || 'CAD',
         cancelled: !!b.isCancelled,
+        completedAt: b.completedAt || '',
+        fulfillment: b.fulfillmentType || '',
+        subtotal: part(/^eats_fare\.subtotal$/),
+        tax: part(/^eats\.tax\.base$/),
+        fees: part(/^eats\.mp\.charges\./),
+        discounts: part(/^eats\.mp\.discounts\./),
+        tip: part(/^eats_fare\.tip$/),
       };
     });
     const valid = orders.filter((o) => o.total != null && !isNaN(Date.parse(o.date)));
     if (valid.length < orders.length * 0.8) throw new Error('API response shape not recognized');
-    return { source: 'api', orders: valid, skipped: orders.length - valid.length, sample: raw[0] };
+    return { source: 'api', orders: valid, skipped: orders.length - valid.length, stopped, sample: raw[0] };
   } catch (e) {
     errors.push('API: ' + e.message);
   }
+  if (stopRequested()) return { source: 'none', orders: [], stopped: true, errors };
 
   // ---------- Strategy 2: read the rendered list ----------
   if (!/\/orders/.test(location.pathname)) {
     return { source: 'none', orders: [], errors: errors.concat('Not on the orders page') };
   }
   for (let i = 0; i < 300; i++) {
+    if (stopRequested()) { stopped = true; break; } // parse what's loaded so far
     const btn = [...document.querySelectorAll('button, a')].find((el) => /^\s*(show|load|see) more\s*$/i.test(el.textContent));
     if (!btn) break;
     btn.click();
@@ -128,5 +148,5 @@ async function scrapeUberEatsOrders() {
       cancelled: /cancel/.test(ctx),
     });
   }
-  return { source: 'dom', orders, errors };
+  return { source: 'dom', orders, errors, stopped };
 }
