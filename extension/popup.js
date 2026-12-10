@@ -13,12 +13,21 @@ function money(n, cur) {
 
 function show(scan) {
   const running = scan && scan.state === 'running' && Date.now() - scan.startedAt < STALE_MS;
-  $('scan').disabled = !!running;
+  // A stop normally lands within a few seconds. If "Stopping…" lasts longer,
+  // something went wrong: let the user press Stop again (which clears a stuck
+  // state) or start a fresh scan instead of waiting.
+  const stoppingFor = running && scan.stopping ? Date.now() - (scan.stoppingAt || 0) : 0;
+  $('scan').disabled = !!running && stoppingFor < 15000;
   $('scan').textContent = scan && scan.state === 'done' ? 'Scan again' : 'Scan my orders';
-  // Stop shows only while a scan runs; it greys out once pressed.
   $('stop').classList.toggle('hidden', !running);
-  $('stop').disabled = !!(scan && scan.stopping);
-  $('stop').textContent = scan && scan.stopping ? 'Stopping…' : 'Stop';
+  $('stop').disabled = !!(running && scan.stopping && stoppingFor < 5000);
+  $('stop').textContent = running && scan.stopping && stoppingFor < 5000 ? 'Stopping…' : 'Stop';
+  // Results belong to finished scans only; never leave old ones under a running state.
+  if (!scan || scan.state !== 'done') {
+    $('out').innerHTML = '';
+    $('csv').disabled = true;
+    $('dash').disabled = true;
+  }
   if (!scan) {
     setStatus('Click Scan. It runs in the background, so you can close this popup.');
     return;

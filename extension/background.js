@@ -1,7 +1,12 @@
 // Runs the scan so it survives the popup closing. State lives in
 // chrome.storage.local under "scan":
-//   { state: 'running' | 'done' | 'error', n, stopping, startedAt, finishedAt, result, error }
+//   { id, state: 'running' | 'done' | 'error', n, stopping, stoppingAt, startedAt, finishedAt, result, error }
 // result.stopped = true means the user pressed Stop and result holds a partial list.
+//
+// Every write goes through one queue (writeScan), so two writes can't
+// interleave their read and write and put an old state back. Progress and
+// "stopping" updates only apply while that same scan is still running: a late
+// one can't turn a finished scan back into "Stopping…".
 importScripts('scraper.js');
 
 const ORDERS_URL = 'https://www.ubereats.com/ca/orders';
@@ -10,7 +15,23 @@ const LOGIN_MSG = 'Please Login and open the orders !!';
 const STOPPED_EMPTY_MSG = 'Scan stopped before any orders were read.';
 let running = false;
 let scanTabId = null;
+let scanId = 0;
 let stopRequested = false;
+
+let writeQueue = Promise.resolve();
+// update(scan) returns the new state, or undefined to leave it unchanged.
+function writeScan(update) {
+  writeQueue = writeQueue.then(async () => {
+    const { scan } = await chrome.storage.local.get('scan');
+    const next = update(scan);
+    if (next) await chrome.storage.local.set({ scan: next });
+  }).catch(() => {});
+  return writeQueue;
+}
+const setScan = (patch) => writeScan((scan) => ({ ...(scan || {}), ...patch }));
+// Only while scan `id` is still running.
+const patchRunning = (id, patch) =>
+  writeScan((scan) => (scan && scan.id === id && scan.state === 'running' ? { ...scan, ...patch } : undefined));
 
 class StoppedEarly extends Error {}
 
@@ -18,12 +39,12 @@ async function stopScan() {
   if (!running) {
     // Nothing running here (e.g. Chrome restarted this worker mid-scan):
     // clear the stale "running" state so the popup isn't stuck.
-    const { scan } = await chrome.storage.local.get('scan');
-    if (scan && scan.state === 'running') await setScan({ state: 'error', stopping: false, finishedAt: Date.now(), error: STOPPED_EMPTY_MSG });
+    await writeScan((scan) => (scan && scan.state === 'running'
+      ? { ...scan, state: 'error', stopping: false, finishedAt: Date.now(), error: STOPPED_EMPTY_MSG } : undefined));
     return;
   }
   stopRequested = true;
-  await setScan({ stopping: true });
+  await patchRunning(scanId, { stopping: true, stoppingAt: Date.now() });
   // The scan runs in the page's main world and checks this flag before each page.
   if (scanTabId != null) {
     await chrome.scripting.executeScript({
@@ -33,9 +54,6 @@ async function stopScan() {
     }).catch(() => {}); // tab gone or not injected yet: the checks below catch it
   }
 }
-
-const setScan = (patch) =>
-  chrome.storage.local.get('scan').then(({ scan }) => chrome.storage.local.set({ scan: { ...(scan || {}), ...patch } }));
 
 function waitForLoad(tabId) {
   return new Promise((resolve) => {
@@ -54,7 +72,8 @@ async function startScan(tabId) {
   running = true;
   scanTabId = tabId;
   stopRequested = false;
-  await chrome.storage.local.set({ scan: { state: 'running', n: 0, startedAt: Date.now() } });
+  const id = ++scanId;
+  await writeScan(() => ({ id, state: 'running', n: 0, startedAt: Date.now() }));
   chrome.action.setBadgeText({ text: '…' });
   chrome.action.setBadgeBackgroundColor({ color: '#666' });
   try {
@@ -101,5 +120,6 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg.type === 'start') startScan(msg.tabId);
   else if (msg.type === 'stop') stopScan();
   // Progress arrives every page (~2s), which also keeps this worker alive.
-  else if (msg.type === 'progress' && sender.tab) setScan({ n: msg.n });
+  // A late one (after the scan finished) is dropped by patchRunning.
+  else if (msg.type === 'progress' && sender.tab && running) patchRunning(scanId, { n: msg.n });
 });
