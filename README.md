@@ -1,4 +1,4 @@
-# Uber Eats Spending Tracker
+# <img src="extension/icons/icon128.png" alt="" width="40" align="top"> Ouber-eats-scrapper
 
 A Chrome add-on that shows how much you've spent on Uber Eats. It reads your past orders while you're signed in. No password needed, and nothing leaves your computer.
 
