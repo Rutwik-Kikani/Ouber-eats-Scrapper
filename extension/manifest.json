@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Ouber-eats-scrapper",
+  "name": "uberEats_Money_Motion",
   "version": "1.1.0",
   "description": "Totals your Uber Eats spending by year and month from the orders list.",
   "icons": {
@@ -17,7 +17,7 @@
     "https://www.ubereats.com/*"
   ],
   "action": {
-    "default_title": "Ouber-eats-scrapper",
+    "default_title": "uberEats_Money_Motion",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
