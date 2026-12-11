@@ -36,3 +36,7 @@ temp/
 
 # Personal order data exported by the extension
 ubereats-dashboard-data.json
+
+# Local test data (personal)
+test/
+test data/
