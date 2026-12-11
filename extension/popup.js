@@ -40,22 +40,24 @@ function show(scan) {
     return;
   }
   if (scan.state === 'error') {
-    setStatus(/^(Please Login|Scan stopped)/.test(scan.error) ? scan.error : 'Error: ' + scan.error);
+    setStatus(/^(Please Login|Scan stopped|The Uber Eats)/.test(scan.error) ? scan.error : 'Error: ' + scan.error);
     return;
   }
   if (scan.state === 'done') {
     const r = scan.result;
     lastOrders = r.orders.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
     const cancelled = lastOrders.filter((o) => o.cancelled).length;
+    const free = lastOrders.filter(isFree).length;
+    const notes = [cancelled && `${cancelled} cancelled`, free && `${free} at $0 not counted`].filter(Boolean).join(', ');
     const when = new Date(scan.finishedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
-    setStatus((r.stopped ? `Stopped · ${lastOrders.length} orders scanned so far` : `${lastOrders.length} orders via ${r.source === 'api' ? 'orders API' : 'page list'}`) +
-      (cancelled ? ` (${cancelled} cancelled)` : '') + ` · ${when}`);
+    setStatus((r.stopped ? `${r.stopReason ? 'Tab closed' : 'Stopped'} · ${lastOrders.length} orders scanned so far` : `${lastOrders.length} orders via ${r.source === 'api' ? 'orders API' : 'page list'}`) +
+      (notes ? ` (${notes})` : '') + ` · ${when}`);
     $('csv').disabled = false; $('csv').classList.remove('hidden'); $('open-dash').classList.remove('hidden');
     render();
     if (r.stopped) {
       // Orders come newest first, so a stopped scan covers the most recent stretch.
       const oldest = new Date(Math.min(...lastOrders.map((o) => Date.parse(o.date))));
-      $('out').insertAdjacentHTML('afterbegin', `<div class="partial"><b>Partial scan</b>: you stopped it, so this covers only your orders since ${oldest.toLocaleDateString('en-CA', { dateStyle: 'medium' })}. Click <b>Scan again</b> for your full history.
+      $('out').insertAdjacentHTML('afterbegin', `<div class="partial"><b>Partial scan</b>: ${whyPartial(r)}, so this covers only your orders since ${oldest.toLocaleDateString('en-CA', { dateStyle: 'medium' })}. Click <b>Scan again</b> for your full history.
         <div><button id="csv-partial">Download these ${lastOrders.length} orders (CSV)</button></div></div>`);
       $('csv-partial').addEventListener('click', downloadCsv);
     }
@@ -64,9 +66,17 @@ function show(scan) {
   }
 }
 
+// Why a scan ended early (see background.js, result.stopReason).
+const whyPartial = (r) => (r.stopReason === 'tab-closed' ? 'the Uber Eats tab was closed'
+  : r.stopReason === 'page-left' ? 'the Uber Eats tab went to another page' : 'you stopped it');
+
+// Not cancelled, but nothing was charged (e.g. a free replacement): not spending,
+// so left out of the totals here and on the dashboard. Still in the CSV.
+const isFree = (o) => !o.cancelled && !(o.total > 0);
+
 function render() {
   const includeCancelled = $('cancelled').checked;
-  const orders = lastOrders.filter((o) => includeCancelled || !o.cancelled);
+  const orders = lastOrders.filter((o) => (o.cancelled ? includeCancelled : !isFree(o)));
   const cur = orders[0] ? orders[0].currency : 'CAD';
   const byYear = {};
   for (const o of orders) {

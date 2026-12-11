@@ -26,6 +26,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 let ALL = [];
 
 function load(rows) {
+  // Same orders the popup counts: not cancelled, and something was paid.
+  // $0 orders (nothing charged, e.g. a free replacement) aren't spending.
   ALL = rows.filter((r) => !r.cancelled && r.total > 0).map((r) => {
     const when = new Date(r.done || r.placed);
     const placed = r.placed ? new Date(r.placed) : when;
@@ -96,7 +98,7 @@ function render() {
   const byY = {};
   for (const r of ALL) { const y = r.when.getFullYear(); byY[y] = byY[y] || { total: 0, n: 0, months: new Set() }; byY[y].total += r.total; byY[y].n++; byY[y].months.add(r.when.getMonth()); }
   const ys = Object.keys(byY).sort((a, b) => b - a);
-  const maxY = Math.max(...ys.map((y) => byY[y].total));
+  const maxY = Math.max(...ys.map((y) => byY[y].total)) || 1;
   $('yearly').innerHTML = ys.map((y) => hbar(
     `${y}${byY[y].months.size < 12 ? ` <small style="color:var(--ink-2)">(${byY[y].months.size} mo)</small>` : ''}`,
     byY[y].total / maxY, 'var(--s1)', money(byY[y].total), `${byY[y].n} order${byY[y].n === 1 ? '' : 's'}`,
@@ -107,7 +109,7 @@ function render() {
   const byC = new Map();
   for (const r of rows) { const c = byC.get(r.cat) || { total: 0, n: 0, stores: new Map() }; c.total += r.total; c.n++; c.stores.set(r.chain, (c.stores.get(r.chain) || 0) + r.total); byC.set(r.cat, c); }
   const cats = [...byC.entries()].sort((a, b) => b[1].total - a[1].total);
-  const maxC = cats.length ? cats[0][1].total : 1;
+  const maxC = (cats.length && cats[0][1].total) || 1;
   $('cats').innerHTML = cats.map(([cat, c]) => hbar(esc(cat.name), c.total / maxC, cat.color, money(c.total),
     `${Math.round((c.total / total) * 100)}%`, `<b>${esc(cat.name)}</b>${money(c.total, 2)} · ${c.n} orders<br>${Math.round((c.total / total) * 100)}% of spend · avg ${money(c.total / c.n, 2)}`)).join('');
   $('cats-t').innerHTML = '<tr><th>Category</th><th>Restaurants (by spend)</th></tr>' + cats.map(([cat, c]) =>
@@ -117,7 +119,7 @@ function render() {
   const byR = new Map();
   for (const r of rows) { const x = byR.get(r.chain) || { total: 0, n: 0, cat: r.cat }; x.total += r.total; x.n++; byR.set(r.chain, x); }
   const rests = [...byR.entries()].sort((a, b) => b[1].total - a[1].total);
-  const top = rests.slice(0, 12), maxR = top.length ? top[0][1].total : 1;
+  const top = rests.slice(0, 12), maxR = (top.length && top[0][1].total) || 1;
   const shownCats = CATEGORIES.filter((c) => top.some(([, x]) => x.cat === c));
   $('rest-legend').innerHTML = shownCats.map((c) => `<span><i style="background:${c.color}"></i>${esc(c.name)}</span>`).join('');
   $('rests').innerHTML = top.map(([name, x]) => hbar(esc(name), x.total / maxR, x.cat.color, money(x.total), `${x.n} orders`,
@@ -255,7 +257,7 @@ function showScan(scan) {
   const when = new Date(scan.finishedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
   if (scan.result.stopped) {
     const oldest = new Date(Math.min(...orders.map((o) => Date.parse(o.date))));
-    $('partial').innerHTML = `<b>Partial scan</b>: you stopped it, so this shows only your ${orders.length} orders since ${oldest.toLocaleDateString('en-CA', { dateStyle: 'medium' })}. Scan again for your full history. · Scanned ${esc(when)}`;
+    $('partial').innerHTML = `<b>Partial scan</b>: ${scan.result.stopReason === 'tab-closed' ? 'the Uber Eats tab was closed' : scan.result.stopReason === 'page-left' ? 'the Uber Eats tab went to another page' : 'you stopped it'}, so this shows only your ${orders.length} orders since ${oldest.toLocaleDateString('en-CA', { dateStyle: 'medium' })}. Scan again for your full history. · Scanned ${esc(when)}`;
     $('partial').classList.remove('hidden');
   } else {
     $('partial').classList.add('hidden');

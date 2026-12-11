@@ -10,7 +10,9 @@ async function scrapeUberEatsOrders() {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const errors = [];
   // Progress goes to the page window; relay.js forwards it to the background worker.
-  const progress = (n) => window.postMessage({ source: 'uber-spend', type: 'progress', n }, '*');
+  // It carries the orders of each new page too, so if this tab is closed
+  // mid-scan the background worker still has what was read so far.
+  const progress = (n, orders) => window.postMessage({ source: 'uber-spend', type: 'progress', n, orders }, '*');
   // The Stop button (background.js -> stopScan) sets this flag and cancels the
   // request in flight, so the scan returns what it has read so far at once.
   window.__uberSpendStop = false;
@@ -18,6 +20,50 @@ async function scrapeUberEatsOrders() {
   window.__uberSpendAbort = () => abortCtl.abort();
   const stopRequested = () => window.__uberSpendStop === true;
   let stopped = false;
+
+  // fareInfo.totalPrice is the amount shown on the list, in cents (2210 = $22.10).
+  // Dates are UTC ISO strings; they're grouped in local time in the popup.
+  const mapOrder = (o) => {
+    const b = o.baseEaterOrder || {};
+    // totalPrice can carry float noise (2400.999), so round to whole cents
+    const cents = Math.round(Number(o.fareInfo && o.fareInfo.totalPrice));
+    const s = o.storeInfo || {};
+    // Placed = the CREATED state change; delivered = completedAt.
+    const created = (b.orderStateChanges || []).find((x) => x.type === 'CREATED');
+    const placedAt = created ? created.stateChangeTime : '';
+    const deliveryMinutes = placedAt && b.completedAt && !b.isCancelled
+      ? Math.round((Date.parse(b.completedAt) - Date.parse(placedAt)) / 60000) : null;
+    // "2× Name" per item; calorie tags like "[270.0 Cals]" dropped. Item prices
+    // are left out: they exclude customizations, so they don't add up.
+    const itemList = ((b.shoppingCart && b.shoppingCart.items) || [])
+      .map((i) => `${i.quantity}× ${String(i.title || '').replace(/\s*[\[(][^\])]*cals?[\])]/gi, '').trim()}`);
+    const a = (s.location && s.location.address) || {};
+    // Receipt breakdown (dollars), grouped by checkoutInfo key. Lines outside
+    // these groups (offers, credits, adjustments) make up the rest of total.
+    const ci = (o.fareInfo && o.fareInfo.checkoutInfo) || [];
+    const part = (re) => Math.round(ci.filter((c) => re.test(c.key || '')).reduce((t, c) => t + (Number(c.rawValue) || 0), 0) * 100) / 100;
+    return {
+      id: b.uuid || '',
+      date: b.completedAt || b.lastStateChangeAt || '',
+      placedAt,
+      deliveryMinutes,
+      store: (s.title || '').trim(),
+      branch: a.eaterFormattedAddress || [a.address1, a.city].filter(Boolean).join(', '),
+      items: itemList.join('; '),
+      itemList,
+      total: Number.isFinite(cents) ? cents / 100 : null,
+      currency: b.currencyCode || 'CAD',
+      cancelled: !!b.isCancelled,
+      completedAt: b.completedAt || '',
+      fulfillment: b.fulfillmentType || '',
+      subtotal: part(/^eats_fare\.subtotal$/),
+      tax: part(/^eats\.tax\.base$/),
+      fees: part(/^eats\.mp\.charges\./),
+      discounts: part(/^eats\.mp\.discounts\./),
+      tip: part(/^eats_fare\.tip$/),
+    };
+  };
+  const isValid = (o) => o.total != null && !isNaN(Date.parse(o.date));
 
   // ---------- Strategy 1: API used by the orders list ----------
   try {
@@ -47,63 +93,24 @@ async function scrapeUberEatsOrders() {
       const data = json.data || {};
       const map = data.ordersMap || {};
       const ids = data.orderUuids || Object.keys(map);
-      let added = 0;
+      const fresh = [];
       for (const id of ids) {
         if (seen.has(id) || !map[id]) continue;
         seen.add(id);
         raw.push(map[id]);
-        added++;
+        fresh.push(map[id]);
       }
-      if (!ids.length || added === 0) break;
+      if (!ids.length || !fresh.length) break;
       last = ids[ids.length - 1];
-      progress(raw.length);
+      let mapped = [];
+      try { mapped = fresh.map(mapOrder).filter(isValid); } catch (e) { /* unknown shape: the final check reports it */ }
+      progress(raw.length, mapped);
     }
     if (!raw.length && stopped) return { source: 'api', orders: [], stopped };
     if (!raw.length) throw new Error('API returned no orders');
 
-    // fareInfo.totalPrice is the amount shown on the list, in cents (2210 = $22.10).
-    // Dates are UTC ISO strings; they're grouped in local time in the popup.
-    const orders = raw.map((o) => {
-      const b = o.baseEaterOrder || {};
-      // totalPrice can carry float noise (2400.999), so round to whole cents
-      const cents = Math.round(Number(o.fareInfo && o.fareInfo.totalPrice));
-      const s = o.storeInfo || {};
-      // Placed = the CREATED state change; delivered = completedAt.
-      const created = (b.orderStateChanges || []).find((x) => x.type === 'CREATED');
-      const placedAt = created ? created.stateChangeTime : '';
-      const deliveryMinutes = placedAt && b.completedAt && !b.isCancelled
-        ? Math.round((Date.parse(b.completedAt) - Date.parse(placedAt)) / 60000) : null;
-      // "2× Name" per item; calorie tags like "[270.0 Cals]" dropped. Item prices
-      // are left out: they exclude customizations, so they don't add up.
-      const itemList = ((b.shoppingCart && b.shoppingCart.items) || [])
-        .map((i) => `${i.quantity}× ${String(i.title || '').replace(/\s*[\[(][^\])]*cals?[\])]/gi, '').trim()}`);
-      const a = (s.location && s.location.address) || {};
-      // Receipt breakdown (dollars), grouped by checkoutInfo key. Lines outside
-      // these groups (offers, credits, adjustments) make up the rest of total.
-      const ci = (o.fareInfo && o.fareInfo.checkoutInfo) || [];
-      const part = (re) => Math.round(ci.filter((c) => re.test(c.key || '')).reduce((t, c) => t + (Number(c.rawValue) || 0), 0) * 100) / 100;
-      return {
-        id: b.uuid || '',
-        date: b.completedAt || b.lastStateChangeAt || '',
-        placedAt,
-        deliveryMinutes,
-        store: (s.title || '').trim(),
-        branch: a.eaterFormattedAddress || [a.address1, a.city].filter(Boolean).join(', '),
-        items: itemList.join('; '),
-        itemList,
-        total: Number.isFinite(cents) ? cents / 100 : null,
-        currency: b.currencyCode || 'CAD',
-        cancelled: !!b.isCancelled,
-        completedAt: b.completedAt || '',
-        fulfillment: b.fulfillmentType || '',
-        subtotal: part(/^eats_fare\.subtotal$/),
-        tax: part(/^eats\.tax\.base$/),
-        fees: part(/^eats\.mp\.charges\./),
-        discounts: part(/^eats\.mp\.discounts\./),
-        tip: part(/^eats_fare\.tip$/),
-      };
-    });
-    const valid = orders.filter((o) => o.total != null && !isNaN(Date.parse(o.date)));
+    const orders = raw.map(mapOrder);
+    const valid = orders.filter(isValid);
     if (valid.length < orders.length * 0.8) throw new Error('API response shape not recognized');
     return { source: 'api', orders: valid, skipped: orders.length - valid.length, stopped, sample: raw[0] };
   } catch (e) {
