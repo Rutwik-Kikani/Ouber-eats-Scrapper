@@ -72,6 +72,7 @@ function waitForLoad(tabId) {
 
 async function startScan(tabId) {
   if (running) return;
+  let dashboardOpened = false;
   running = true;
   scanTabId = tabId;
   stopRequested = false;
@@ -102,6 +103,7 @@ async function startScan(tabId) {
     await setScan({ state: 'done', stopping: false, finishedAt: Date.now(), result });
     chrome.action.setBadgeText({ text: '✓' });
     chrome.action.setBadgeBackgroundColor({ color: '#06c167' });
+    dashboardOpened = await openDashboard(tabId);
   } catch (e) {
     // Chrome's "Cannot access contents of the page ... must request permission"
     // means the tab isn't on ubereats.com (e.g. the login page).
@@ -114,10 +116,46 @@ async function startScan(tabId) {
     running = false;
     scanTabId = null;
   }
-  // Bring the popup back. Chrome only allows this while a Chrome window is
-  // focused; otherwise the badge is the signal.
+  // With results, the dashboard tab is the "done" signal. Otherwise (error, or
+  // stopped before any orders) bring the popup back to say why. Chrome only
+  // allows that while a Chrome window is focused; else the badge is the signal.
+  if (dashboardOpened) return;
   try { await chrome.action.openPopup(); } catch (e) { /* badge stays */ }
 }
+
+// Opens the dashboard next to the scanned tab, or brings an already open
+// dashboard tab forward (it redraws itself from storage). Returns true if a
+// dashboard tab is showing.
+const DASHBOARD_URL = chrome.runtime.getURL('dashboard.html');
+async function openDashboard(scannedTabId) {
+  const { dashTabId } = await chrome.storage.session.get('dashTabId');
+  if (dashTabId != null) {
+    try {
+      const t = await chrome.tabs.get(dashTabId);
+      // tab.url is hidden without the "tabs" permission, except for pages we can read
+      if (!t.url || t.url.startsWith(DASHBOARD_URL)) {
+        await chrome.tabs.update(dashTabId, { active: true });
+        await chrome.windows.update(t.windowId, { focused: true });
+        return true;
+      }
+    } catch (e) { /* closed: open a new one */ }
+  }
+  try {
+    const at = await chrome.tabs.get(scannedTabId).catch(() => null);
+    const t = await chrome.tabs.create({
+      url: DASHBOARD_URL,
+      ...(at ? { windowId: at.windowId, index: at.index + 1 } : {}),
+    });
+    await chrome.storage.session.set({ dashTabId: t.id });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg.type === 'openDashboard') openDashboard(msg.tabId);
+});
 
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg.type === 'start') startScan(msg.tabId);

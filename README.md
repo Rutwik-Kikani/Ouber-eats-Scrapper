@@ -12,7 +12,7 @@ Shows how much you spend on Uber Eats, grouped by year and month, using your sig
 3. Click **Load unpacked** and pick the `extension/` folder
 
 ## Use
-1. Click the extension icon, then **Scan my orders**. It opens https://www.ubereats.com/ca/orders if you aren't on it. The scan runs in the background, so you can close the popup and keep browsing (leave the Uber Eats tab open). When it finishes, the popup reopens if Chrome is in front, and the icon shows a green ✓ either way. Reopen the popup any time to see progress or the last results.
+1. Click the extension icon, then **Scan my orders**. It opens https://www.ubereats.com/ca/orders if you aren't on it. The scan runs in the background, so you can close the popup and keep browsing (leave the Uber Eats tab open). When it finishes, or you press **Stop** after some orders were read, the dashboard opens in a new tab next to the Uber Eats tab (or an open dashboard tab comes forward and redraws), and the icon shows a green ✓. If the scan fails, the popup reopens instead to say why. Reopen the popup any time to see progress or the last results.
 2. You get totals per year (expand each year for months, order counts and averages) plus an all-time total.
 3. **Download CSV** saves every order for Excel or Sheets, with these columns:
 
@@ -35,8 +35,13 @@ Shows how much you spend on Uber Eats, grouped by year and month, using your sig
 Cancelled orders are excluded unless you tick "include cancelled".
 
 ## Dashboard
-`dashboard/index.html` is a local spending dashboard: monthly and yearly spend, spend by food category, top restaurants, where the money goes (food, fees, tax, tip, discounts) and when you order. It has a year filter, a table view under each chart, and light and dark mode.
+The extension's dashboard page (`extension/dashboard.html`) shows your last scan: monthly and yearly spend, spend by food category, top restaurants, where the money goes (food, fees, tax, tip, discounts) and when you order. It has a year filter, a table view under each chart, and light and dark mode.
 
-The dashboard loads `dashboard/data.local.js` if that file exists (`window.UBER_ORDERS = [...]`), or an `ubereats-dashboard-data.json` file you open with **Load data file…** or drop onto the page. Both are git-ignored, so your order data stays out of git. The extension's **Export for dashboard** button is removed for now, so there's currently no one-click way to make a new data file.
+- It opens by itself when a scan finishes or is stopped with orders, and redraws if you scan again while it's open. A stopped scan is marked **Partial scan**.
+- **Spend by month** shows one year at a time (the latest first), with its own year dropdown, so it stays readable with many years of orders. Picking a year at the top of the page also switches it.
+- **Open dashboard** in the popup brings it back after you close it.
+- **Load data file…** still opens a saved `ubereats-dashboard-data.json`.
 
-Restaurants are grouped into categories by name (`CATEGORIES` at the top of the script). A new restaurant that matches no pattern lands in "Desserts & other", so add it to the right pattern there.
+Your order data stays in Chrome's extension storage; nothing is uploaded, and data files are git-ignored.
+
+Restaurants are grouped into categories by name (`CATEGORIES` at the top of `extension/dashboard.js`). A new restaurant that matches no pattern lands in "Desserts & other", so add it to the right pattern there.

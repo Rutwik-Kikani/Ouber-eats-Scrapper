@@ -1,164 +1,6 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Uber Eats Spending</title>
-<style>
-  :root {
-    color-scheme: light;
-    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
-    --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10); --hover: rgba(11,11,11,0.04);
-    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
-    --q1: #cce3fd; --q2: #9dc8f7; --q3: #6aabf1; --q4: #338ced; --q5: #2370cd; --q6: #1757ac; --q7: #0e3d7e;
-    --empty: #f1f1f1;
-    /* "where the money goes": 4 well-spaced steps of the blue ramp + label ink */
-    --m1: #0e3d7e; --m2: #2370cd; --m3: #6aabf1; --m4: #b6d5f8;
-    --m1-ink: #ffffff; --m2-ink: #ffffff; --m3-ink: #0b0b0b; --m4-ink: #0b0b0b;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:where(:not([data-theme="light"])) {
-      color-scheme: dark;
-      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
-      --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10); --hover: rgba(255,255,255,0.05);
-      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
-      --q1: #0e3d7e; --q2: #0f4a96; --q3: #1757ac; --q4: #1b64be; --q5: #2370cd; --q6: #338ced; --q7: #6aabf1;
-      --empty: #222222;
-      --m1: #b6d5f8; --m2: #6aabf1; --m3: #2370cd; --m4: #0f4a96;
-      --m1-ink: #0b0b0b; --m2-ink: #0b0b0b; --m3-ink: #ffffff; --m4-ink: #ffffff;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
-  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-  h1 { font-size: 22px; margin: 0; }
-  .sub { color: var(--ink-2); margin-top: 2px; }
-  .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  select, button.chip, label.file { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
-  .grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
-  .card { background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--ring); padding: 16px; min-width: 0; }
-  .card h2 { font-size: 15px; margin: 0 0 2px; }
-  .card .note { color: var(--ink-2); font-size: 12.5px; margin-bottom: 12px; }
-  .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; }
-  .span-6 { grid-column: span 6; } .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
-  @media (max-width: 900px) { .span-3 { grid-column: span 6; } .span-4, .span-5, .span-6, .span-7, .span-8 { grid-column: span 12; } }
-  @media (max-width: 520px) { .span-3 { grid-column: span 12; } }
-  .tile .label { color: var(--ink-2); font-size: 13px; }
-  .tile .value { font-size: 28px; font-weight: 650; margin-top: 2px; }
-  .tile .foot { color: var(--ink-2); font-size: 12.5px; margin-top: 2px; }
-  /* vertical bars */
-  svg { display: block; width: 100%; height: auto; overflow: visible; }
-  .tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .gridline { stroke: var(--grid); stroke-width: 1; }
-  .baseline { stroke: var(--axis); stroke-width: 1; }
-  .hit:hover + .bar, .hit:focus + .bar { opacity: .8; }
-  .hit { fill: transparent; cursor: default; outline: none; }
-  /* horizontal ranked bars */
-  .hbars { display: grid; grid-template-columns: minmax(90px, 34%) 1fr auto; gap: 6px 10px; align-items: center; }
-  .hbars .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hbars .track { height: 14px; position: relative; }
-  .hbars .fill { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; min-width: 2px; }
-  .hbars .val { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-  .hbars .val small { color: var(--ink-2); }
-  .hbars .row-hit { display: contents; }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--ink-2); font-size: 12.5px; margin-bottom: 10px; }
-  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
-  /* where the money goes */
-  .seg { display: flex; gap: 2px; height: 40px; margin: 6px 0 12px; }
-  .seg div { border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 600; overflow: hidden; white-space: nowrap; }
-  .kv { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; font-variant-numeric: tabular-nums; }
-  .kv .k { color: var(--ink-2); }
-  /* heatmap */
-  /* minmax(0,1fr) lets the 24 hour columns shrink below their label width on phones */
-  .heat { display: grid; grid-template-columns: 30px repeat(24, minmax(0, 1fr)); gap: 2px; font-size: 11px; }
-  .heat .h { color: var(--ink-2); text-align: left; white-space: nowrap; overflow: visible; min-width: 0; font-variant-numeric: tabular-nums; }
-  .heat .d { color: var(--ink-2); display: flex; align-items: center; }
-  .heat .c { aspect-ratio: 1; border-radius: 3px; background: var(--empty); }
-  .scale { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12px; margin-top: 10px; }
-  .scale span { width: 18px; height: 10px; border-radius: 2px; display: inline-block; }
-  /* tables */
-  details { margin-top: 12px; }
-  summary { color: var(--ink-2); cursor: pointer; font-size: 13px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
-  th, td { padding: 5px 8px; border-top: 1px solid var(--grid); text-align: right; font-variant-numeric: tabular-nums; }
-  th:first-child, td:first-child { text-align: left; }
-  th { color: var(--ink-2); font-weight: 500; }
-  #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ring), 0 6px 20px rgba(0,0,0,.15); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; opacity: 0; transition: opacity .08s; z-index: 10; max-width: 260px; }
-  #tip b { display: block; margin-bottom: 2px; }
-  #empty { text-align: center; padding: 64px 16px; }
-  #empty p { color: var(--ink-2); }
-  .hidden { display: none !important; }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>Uber Eats spending</h1>
-      <div class="sub" id="range"></div>
-    </div>
-    <div class="filters">
-      <select id="year" aria-label="Year"></select>
-      <label class="file">Load data file…<input type="file" id="file" accept=".json" hidden></label>
-    </div>
-  </header>
-
-  <div id="empty" class="card hidden">
-    <h2>No order data loaded</h2>
-    <p>Click <b>Load data file…</b> and pick <code>ubereats-dashboard-data.json</code>, or drop it on this page.</p>
-  </div>
-
-  <div id="dash" class="grid hidden">
-    <div class="card tile span-3"><div class="label">Total spent</div><div class="value" id="t-total"></div><div class="foot" id="t-total-f"></div></div>
-    <div class="card tile span-3"><div class="label">Orders</div><div class="value" id="t-orders"></div><div class="foot" id="t-orders-f"></div></div>
-    <div class="card tile span-3"><div class="label">Average order</div><div class="value" id="t-avg"></div><div class="foot" id="t-avg-f"></div></div>
-    <div class="card tile span-3"><div class="label">Average delivery time</div><div class="value" id="t-del"></div><div class="foot" id="t-del-f"></div></div>
-
-    <div class="card span-8">
-      <h2>Spend by month</h2>
-      <div class="note">Total paid per month, including fees, tax and tip</div>
-      <div id="monthly"></div>
-      <details><summary>Show as table</summary><table id="monthly-t"></table></details>
-    </div>
-    <div class="card span-4">
-      <h2>Spend by year</h2>
-      <div class="note" id="year-note"></div>
-      <div id="yearly" class="hbars"></div>
-    </div>
-
-    <div class="card span-5">
-      <h2>Spend by food category</h2>
-      <div class="note">Restaurants grouped by what they mainly sell</div>
-      <div id="cats" class="hbars"></div>
-      <details><summary>Which restaurants are in each category</summary><table id="cats-t"></table></details>
-    </div>
-    <div class="card span-7">
-      <h2>Top restaurants by spend</h2>
-      <div class="legend" id="rest-legend"></div>
-      <div id="rests" class="hbars"></div>
-      <details><summary>All restaurants</summary><table id="rests-t"></table></details>
-    </div>
-
-    <div class="card span-5">
-      <h2>Where the money goes</h2>
-      <div class="note">Sum of every receipt line</div>
-      <div class="seg" id="seg"></div>
-      <div class="kv" id="seg-kv"></div>
-    </div>
-    <div class="card span-7">
-      <h2>When you order</h2>
-      <div class="note">Orders by day of week and hour placed (local time)</div>
-      <div class="heat" id="heat"></div>
-      <div class="scale" id="heat-scale"></div>
-    </div>
-  </div>
-</div>
-<div id="tip" role="tooltip"></div>
-
-<!-- Your order data (kept out of git). Created from the extension's export. -->
-<script src="data.local.js" onerror="void 0"></script>
-<script>
+// Dashboard page of the extension. Reads the last scan from chrome.storage
+// (saved by background.js) and redraws whenever a new scan finishes.
+// Opened as a plain file it still works with "Load data file…".
 // ---------------------------------------------------------------------------
 // Categories. Order = color slot order (fixed, never re-assigned on filter).
 // ---------------------------------------------------------------------------
@@ -193,9 +35,37 @@ function load(rows) {
   });
   const years = [...new Set(ALL.map((r) => r.when.getFullYear()))].sort((a, b) => b - a);
   $('year').innerHTML = '<option value="all">All years</option>' + years.map((y) => `<option>${y}</option>`).join('');
+  // The monthly chart shows one year at a time (latest first) so it stays
+  // readable with many years of orders; "All years" is still there.
+  $('month-year').innerHTML = years.map((y) => `<option>${y}</option>`).join('') + '<option value="all">All years</option>';
+  $('month-year').value = String(years[0]);
   $('empty').classList.add('hidden');
   $('dash').classList.remove('hidden');
   render();
+}
+
+// ---- spend by month, for the year picked in its own dropdown
+function renderMonthly() {
+  const yr = $('month-year').value;
+  const rows = yr === 'all' ? ALL : ALL.filter((r) => r.when.getFullYear() === +yr);
+  const mkey = (d) => d.getFullYear() * 12 + d.getMonth();
+  const byM = new Map();
+  for (const r of rows) { const k = mkey(r.when); const m = byM.get(k) || { total: 0, n: 0 }; m.total += r.total; m.n++; byM.set(k, m); }
+  let from, to;
+  if (yr === 'all') {
+    from = Math.min(...rows.map((r) => mkey(r.when)));
+    to = Math.max(...rows.map((r) => mkey(r.when)));
+  } else {
+    // Jan to Dec; the newest year stops at its last month with orders.
+    const newest = Math.max(...ALL.map((r) => mkey(r.when)));
+    from = +yr * 12;
+    to = Math.min(+yr * 12 + 11, newest);
+  }
+  const months = [];
+  for (let k = from; k <= to; k++) months.push({ k, y: Math.floor(k / 12), m: k % 12, ...(byM.get(k) || { total: 0, n: 0 }) });
+  drawMonthly(months);
+  $('monthly-t').innerHTML = '<tr><th>Month</th><th>Orders</th><th>Spent</th><th>Avg order</th></tr>' +
+    months.slice().reverse().map((m) => `<tr><td>${MONTHS[m.m]} ${m.y}</td><td>${m.n}</td><td>${money(m.total, 2)}</td><td>${m.n ? money(m.total / m.n, 2) : '–'}</td></tr>`).join('');
 }
 
 function render() {
@@ -213,21 +83,14 @@ function render() {
   $('t-orders').textContent = rows.length.toLocaleString();
   $('t-orders-f').textContent = `≈ ${(rows.length / monthsSpan).toFixed(1)} per month`;
   $('t-avg').textContent = money(total / rows.length, 2);
+  const hasBreakdown = rows.some((r) => typeof r.sub === 'number' && r.sub > 0);
   const tips = rows.reduce((s, r) => s + (r.tip || 0), 0);
-  $('t-avg-f').textContent = `incl. ${money(tips / rows.length, 2)} tip on average`;
+  $('t-avg-f').textContent = hasBreakdown ? `incl. ${money(tips / rows.length, 2)} tip on average` : '';
   const dm = rows.map((r) => r.mins).filter((m) => m != null && m > 0 && m < 240).sort((a, b) => a - b);
   $('t-del').textContent = dm.length ? `${Math.round(dm.reduce((s, m) => s + m, 0) / dm.length)} min` : '–';
   $('t-del-f').textContent = dm.length ? `median ${dm[dm.length >> 1]} min · from placing to door` : '';
 
-  // ---- monthly
-  const mkey = (d) => d.getFullYear() * 12 + d.getMonth();
-  const byM = new Map();
-  for (const r of rows) { const k = mkey(r.when); const m = byM.get(k) || { total: 0, n: 0 }; m.total += r.total; m.n++; byM.set(k, m); }
-  const months = [];
-  for (let k = mkey(first); k <= mkey(last); k++) months.push({ k, y: Math.floor(k / 12), m: k % 12, ...(byM.get(k) || { total: 0, n: 0 }) });
-  drawMonthly(months);
-  $('monthly-t').innerHTML = '<tr><th>Month</th><th>Orders</th><th>Spent</th><th>Avg order</th></tr>' +
-    months.slice().reverse().map((m) => `<tr><td>${MONTHS[m.m]} ${m.y}</td><td>${m.n}</td><td>${money(m.total, 2)}</td><td>${m.n ? money(m.total / m.n, 2) : '–'}</td></tr>`).join('');
+  renderMonthly();
 
   // ---- yearly (always all years, so the comparison stays visible)
   const byY = {};
@@ -275,6 +138,10 @@ function render() {
   // that fall outside the groups above. Each receipt sums exactly to what was
   // paid, so the remainder is that line - this keeps the breakdown = paid.
   const other = total - gross - disc;
+  if (!hasBreakdown) {
+    $('seg').innerHTML = '';
+    $('seg-kv').innerHTML = '<span></span><span class="k">These orders have no receipt breakdown. Scan again to see food, fees, tax and tip.</span><span></span>';
+  } else {
   $('seg').innerHTML = parts.map((p) => {
     const pct = (p.v / gross) * 100;
     return `<div style="flex:${p.v} 0 0;background:${p.color};color:${p.ink}" data-tip="<b>${p.name}</b>${money(p.v, 2)} · ${pct.toFixed(1)}%">${pct >= 9 ? Math.round(pct) + '%' : ''}</div>`;
@@ -283,6 +150,7 @@ function render() {
     `<span></span><span class="k">Membership discounts</span><span>−${money(Math.abs(disc), 2)}</span>` +
     `<span></span><span class="k">Offers, credits &amp; adjustments</span><span>${other < 0 ? '−' : '+'}${money(Math.abs(other), 2)}</span>` +
     `<span></span><span><b>Paid</b></span><span><b>${money(total, 2)}</b></span>`;
+  }
 
   // ---- heatmap (Mon-first)
   const cnt = Array.from({ length: 7 }, () => new Array(24).fill(0));
@@ -354,12 +222,54 @@ document.addEventListener('focusin', (e) => {
 document.addEventListener('focusout', () => { tip.style.opacity = 0; });
 
 // ---- loading
-$('year').addEventListener('change', render);
-function readFile(f) { f.text().then((t) => load(JSON.parse(t))).catch((e) => alert('Could not read that file: ' + e.message)); }
+$('year').addEventListener('change', () => {
+  // Picking a year for the page also points the monthly chart at it.
+  if ($('year').value !== 'all') $('month-year').value = $('year').value;
+  render();
+});
+$('month-year').addEventListener('change', renderMonthly);
+function readFile(f) {
+  f.text().then((t) => { load(JSON.parse(t)); $('partial').classList.add('hidden'); })
+    .catch((e) => alert('Could not read that file: ' + e.message));
+}
 $('file').addEventListener('change', (e) => e.target.files[0] && readFile(e.target.files[0]));
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
-if (Array.isArray(window.UBER_ORDERS)) load(window.UBER_ORDERS); else $('empty').classList.remove('hidden');
-</script>
-</body>
-</html>
+// Scan results (see scraper.js) -> the rows load() reads.
+function fromScan(orders) {
+  return orders.map((o) => ({
+    placed: o.placedAt || '',
+    done: o.completedAt || o.date,
+    store: o.store,
+    total: o.total,
+    cancelled: o.cancelled,
+    items: o.itemList || (o.items ? o.items.split('; ') : []),
+    sub: o.subtotal, tax: o.tax, fees: o.fees, disc: o.discounts, tip: o.tip,
+    ful: o.fulfillment || '',
+  }));
+}
+
+function showScan(scan) {
+  const orders = scan && scan.state === 'done' && scan.result ? scan.result.orders : [];
+  if (!orders.length) { if (!ALL.length) $('empty').classList.remove('hidden'); return; }
+  const when = new Date(scan.finishedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
+  if (scan.result.stopped) {
+    const oldest = new Date(Math.min(...orders.map((o) => Date.parse(o.date))));
+    $('partial').innerHTML = `<b>Partial scan</b>: you stopped it, so this shows only your ${orders.length} orders since ${oldest.toLocaleDateString('en-CA', { dateStyle: 'medium' })}. Scan again for your full history. · Scanned ${esc(when)}`;
+    $('partial').classList.remove('hidden');
+  } else {
+    $('partial').classList.add('hidden');
+  }
+  load(fromScan(orders));
+}
+
+if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+  chrome.storage.local.get('scan').then(({ scan }) => showScan(scan));
+  // A new scan finished (or was stopped) while this tab is open: redraw.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const scan = area === 'local' && changes.scan && changes.scan.newValue;
+    if (scan && scan.state === 'done') showScan(scan);
+  });
+} else {
+  $('empty').classList.remove('hidden');
+}

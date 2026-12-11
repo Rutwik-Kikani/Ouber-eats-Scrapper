@@ -26,7 +26,7 @@ function show(scan) {
   // Results belong to finished scans only; never leave old ones under a running state.
   if (!scan || scan.state !== 'done') {
     $('out').innerHTML = '';
-    $('csv').disabled = true; $('csv').classList.add('hidden');
+    $('csv').disabled = true; $('csv').classList.add('hidden'); $('open-dash').classList.add('hidden');
   }
   if (!scan) {
     setStatus('Click Scan. It runs in the background, so you can close this popup.');
@@ -50,7 +50,7 @@ function show(scan) {
     const when = new Date(scan.finishedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
     setStatus((r.stopped ? `Stopped · ${lastOrders.length} orders scanned so far` : `${lastOrders.length} orders via ${r.source === 'api' ? 'orders API' : 'page list'}`) +
       (cancelled ? ` (${cancelled} cancelled)` : '') + ` · ${when}`);
-    $('csv').disabled = false; $('csv').classList.remove('hidden');
+    $('csv').disabled = false; $('csv').classList.remove('hidden'); $('open-dash').classList.remove('hidden');
     render();
     if (r.stopped) {
       // Orders come newest first, so a stopped scan covers the most recent stretch.
@@ -145,7 +145,7 @@ function downloadCsv() {
 $('scan').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   $('out').innerHTML = '';
-  $('csv').disabled = true; $('csv').classList.add('hidden');
+  $('csv').disabled = true; $('csv').classList.add('hidden'); $('open-dash').classList.add('hidden');
   chrome.runtime.sendMessage({ type: 'start', tabId: tab.id });
 });
 $('stop').addEventListener('click', () => {
@@ -163,3 +163,8 @@ chrome.storage.local.get('scan').then(({ scan }) => {
 });
 // Tick the elapsed-seconds counter while a scan runs.
 setInterval(() => chrome.storage.local.get('scan').then(({ scan }) => scan && scan.state === 'running' && show(scan)), 1000);
+$('open-dash').addEventListener('click', async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  chrome.runtime.sendMessage({ type: 'openDashboard', tabId: tab && tab.id });
+  window.close();
+});
