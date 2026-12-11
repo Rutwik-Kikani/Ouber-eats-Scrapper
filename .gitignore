@@ -39,4 +39,4 @@ ubereats-dashboard-data.json
 
 # Local test data (personal)
 test/
-test data/
+test_data/
