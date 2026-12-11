@@ -31,4 +31,4 @@ Your saved orders are deleted when you remove the extension from Chrome. Running
 This extension is an independent project. It is not made, endorsed or supported by Uber Technologies, Inc. "Uber Eats" is a trademark of its owner.
 
 ## Questions
-Open an issue at https://github.com/Rutwik-Kikani/Ouber-eats-Scrapper/issues
+Open an issue at https://github.com/Rutwik-Kikani/uberEats_Money_Motion/issues
