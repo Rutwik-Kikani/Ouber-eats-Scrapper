@@ -41,3 +41,6 @@ ubereats-dashboard-data.json
 # Local test data (personal)
 test/
 test_data/
+
+# Chrome Web Store listing text and pictures (kept private)
+store/
