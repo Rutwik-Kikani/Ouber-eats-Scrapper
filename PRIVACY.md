@@ -1,8 +1,8 @@
-# Privacy policy: uberEats_Money_Motion
+# Privacy policy: UberEats_Money_Motion
 
 _Last updated: December 11, 2026_
 
-uberEats_Money_Motion is a Chrome extension that shows you how much you've spent on Uber Eats. This page explains what it reads and what it does with it.
+UberEats_Money_Motion is a Chrome extension that shows you how much you've spent on Uber Eats. This page explains what it reads and what it does with it.
 
 ## What it reads
 When you press **Scan my orders**, the extension reads your past orders from ubereats.com, using the session you're already signed in with. For each order it keeps:

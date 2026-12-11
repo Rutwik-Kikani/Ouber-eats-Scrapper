@@ -1,4 +1,4 @@
-# <img src="extension/icons/icon128.png" alt="" width="40" align="top"> uberEats_Money_Motion
+# <img src="extension/icons/icon128.png" alt="" width="40" align="top"> UberEats_Money_Motion
 
 A Chrome add-on that shows how much you've spent on Uber Eats. It reads your past orders while you're signed in. No password needed, and nothing leaves your computer.
 
