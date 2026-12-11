@@ -40,7 +40,7 @@ function Save-Screenshot($src, $caption, $name) {
 
 Save-Screenshot 'docs\dashboard-overview.png' 'See what you spend on Uber Eats, by month and by year' 'screenshot-1.png'
 Save-Screenshot 'docs\dashboard-habits.png' 'Your top restaurants, where the money goes, and when you order' 'screenshot-2.png'
-Save-Screenshot 'docs\popup.png' 'One click to scan your orders. Download them as a spreadsheet.' 'screenshot-3.png'
+Save-Screenshot 'docs\popup.png' 'Scan in one click, stop any time, and download your orders as a spreadsheet' 'screenshot-3.png'
 
 # Small promo tile: logo, name and a short line.
 $c = New-Canvas 440 280 ([System.Drawing.Color]::FromArgb(25, 25, 25)); $b = $c[0]; $g = $c[1]
