@@ -1,47 +1,64 @@
-# Ouber-Scrapper
-Shows how much you spend on Uber Eats, grouped by year and month, using your signed-in Chrome session. It never opens individual orders: it only reads the orders list.
+# Uber Eats Spending Tracker
 
-## Why a Chrome extension and not a console program
-- **Your session is already there.** The extension runs inside the Chrome where you're signed in, so it needs no login, cookies or password.
-- **A console program can't easily borrow that session.** Chrome 127+ on Windows encrypts cookies so other apps can't read them, and Chrome 136+ blocks remote-debugging (Puppeteer/Playwright) on your normal profile. A console app would need its own browser profile and a separate login, plus 2FA.
-- **It reads only the list.** It calls the same JSON endpoint the orders page uses (`/_p/api/getPastOrdersV1`, ~10 orders per page, paged by the last order's UUID). Uber answers each page in about 2–3 seconds, so ~500 orders take about 2 minutes. If that endpoint changes, it falls back to reading the rendered list and clicking "Show more".
+A small Chrome add-on that shows how much you've spent on Uber Eats: by year, by month, by restaurant and by type of food.
 
-## Install (one time)
-1. Open `chrome://extensions`
-2. Turn on **Developer mode** (top right)
-3. Click **Load unpacked** and pick the `extension/` folder
+It reads your past orders from the Uber Eats website while you're signed in, then shows the totals and a dashboard with charts. You don't type a password, and nothing leaves your computer.
 
-## Use
-1. Click the extension icon, then **Scan my orders**. It opens https://www.ubereats.com/ca/orders if you aren't on it. The scan runs in the background, so you can close the popup and keep browsing (leave the Uber Eats tab open). When it finishes, or you press **Stop** after some orders were read, the dashboard opens in a new tab next to the Uber Eats tab (or an open dashboard tab comes forward and redraws), and the icon shows a green ✓. If the scan fails, the popup reopens instead to say why. Reopen the popup any time to see progress or the last results.
-2. You get totals per year (expand each year for months, order counts and averages) plus an all-time total.
-3. **Download CSV** saves every order for Excel or Sheets, with these columns:
+## How it's useful to you
+- **See the real total.** Find out what Uber Eats has cost you this year, this month, or ever.
+- **Spot your habits.** See which restaurants and foods you spend the most on, and which days and hours you order most.
+- **See where the money goes.** Find out how much went to the food itself, and how much to fees, tax and tips, minus discounts.
+- **Keep a record.** Download every order as a spreadsheet (CSV) for Excel or Google Sheets, for budgeting or expense reports.
 
-   | Column | Meaning |
-   |---|---|
-   | `date` | Day the order was delivered (local time) |
-   | `placed_at` / `delivered_at` | When you placed it and when it was delivered, `YYYY-MM-DD HH:MM` local time |
-   | `delivery_minutes` | Minutes from placing to delivery (blank for cancelled or never-completed orders) |
-   | `store` / `branch` | Restaurant name and that location's address |
-   | `items` | `1× Name; 2× Name` (calorie tags removed; item prices left out because they exclude add-ons and don't sum to the subtotal) |
-   | `item_count` | Total quantity across the items |
-   | `subtotal`, `tax`, `fees`, `membership_discounts`, `tip` | The receipt breakdown. Fees include service and delivery fees and their taxes; discounts are negative |
-   | `offers_and_adjustments` | Everything else on the receipt (offers, credits, adjustments), so each row adds up to `total` |
-   | `total` | What you paid, as shown on the orders list |
-   | `fulfillment` | Uber's delivery type, e.g. `DELIVERY` |
-   | `currency`, `cancelled`, `order_id` | |
+## Set it up (one time, about 1 minute)
+1. Download this project and unzip it, if you haven't already.
+2. In Chrome, go to `chrome://extensions`.
+3. Turn on **Developer mode** (switch at the top right).
+4. Click **Load unpacked** and choose the `extension` folder inside this project.
+5. Optional: click the puzzle-piece icon in Chrome's toolbar and pin **Uber Eats Spending Tracker** so its icon is always visible.
 
-   The breakdown columns are blank if the scan fell back to reading the page's list instead of Uber's data.
+## Use it
+1. Sign in to https://www.ubereats.com in Chrome.
+2. Click the add-on's icon, then **Scan my orders**.
+   - It opens your Uber Eats orders page if you're not on it already.
+   - It takes about 2 minutes for 500 orders. You can close the small window and keep browsing; just leave the Uber Eats tab open.
+3. When it's done, the **dashboard opens in a new tab** with your charts, and the icon shows a green ✓.
 
-Cancelled orders are excluded unless you tick "include cancelled".
+**Buttons in the small window:**
+- **Stop:** ends the scan early. You still get the orders it read so far (your most recent ones), marked "Partial scan".
+- **Scan again:** starts a fresh, full scan.
+- **Download CSV:** saves every order as a spreadsheet.
+- **Open dashboard:** brings the dashboard back if you closed it.
+- **Include cancelled:** adds cancelled orders to the totals.
 
-## Dashboard
-The extension's dashboard page (`extension/dashboard.html`) shows your last scan: monthly and yearly spend, spend by food category, top restaurants, where the money goes (food, fees, tax, tip, discounts) and when you order. It has a year filter, a table view under each chart, and light and dark mode.
+## What the dashboard shows
+- Total spent, number of orders, average order and average delivery time.
+- Spending per month (pick the year from its own dropdown) and per year.
+- Spending by type of food (Indian, pizza, coffee and so on) and your top restaurants.
+- Where the money goes: food, fees, tax, tip and discounts.
+- When you order: busiest days and hours.
 
-- It opens by itself when a scan finishes or is stopped with orders, and redraws if you scan again while it's open. A stopped scan is marked **Partial scan**.
-- **Spend by month** shows one year at a time (the latest first), with its own year dropdown, so it stays readable with many years of orders. Picking a year at the top of the page also switches it.
-- **Open dashboard** in the popup brings it back after you close it.
-- **Load data file…** still opens a saved `ubereats-dashboard-data.json`.
+Use the year dropdown at the top to look at one year. Every chart can also be shown as a table.
 
-Your order data stays in Chrome's extension storage; nothing is uploaded, and data files are git-ignored.
+## What's in the spreadsheet (CSV)
+One row per order:
+- **When:** order date, when you placed it, when it arrived, and how many minutes it took.
+- **What:** restaurant, its address, the items and how many.
+- **Cost:** food, tax, fees, discounts, tip, other offers or adjustments, and the total you paid. Each row adds up to the total.
+- **Other:** delivery type, whether it was cancelled, and the order number.
 
-Restaurants are grouped into categories by name (`CATEGORIES` at the top of `extension/dashboard.js`). A new restaurant that matches no pattern lands in "Desserts & other", so add it to the right pattern there.
+## Your privacy
+- It only reads your order list. It never opens individual orders.
+- It never collects your delivery address, the driver's name or your payment details.
+- Your orders are kept inside Chrome on your computer. Nothing is uploaded or sent anywhere.
+- It only has access to ubereats.com.
+
+## If something goes wrong
+- **"Please Login and open the orders !!":** sign in to Uber Eats in Chrome, open your Orders page, and scan again.
+- **Numbers look out of date:** click **Scan again**.
+- **After updating the files:** go to `chrome://extensions` and click the reload arrow (↻) on the add-on.
+
+## Good to know
+- Built for the Canadian Uber Eats site (ubereats.com/ca), so amounts are in dollars.
+- Restaurants are sorted into food types by name. One it doesn't recognize goes into "Desserts & other". To fix that, add its name to the list at the top of `extension/dashboard.js`.
+- The `test_data/` folder is kept out of git, so order data you keep there never gets uploaded to GitHub by accident. Keep downloaded CSV files there or outside this project.
