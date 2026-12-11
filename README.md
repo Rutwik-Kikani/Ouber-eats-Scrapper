@@ -1,34 +1,33 @@
 # Uber Eats Spending Tracker
 
-A Chrome add-on that shows how much you've spent on Uber Eats, with simple charts. It reads your past orders while you're signed in to Uber Eats. You don't enter a password, and your data never leaves your computer.
+A Chrome add-on that shows how much you've spent on Uber Eats. It reads your past orders while you're signed in. No password needed, and nothing leaves your computer.
 
-## What you get
-- **Your totals:** spending per year and per month.
-- **Your habits:** top restaurants, favourite food types, and the days and times you order most.
-- **Where the money goes:** food vs. fees, tax and tips, minus discounts.
-- **A spreadsheet:** every order in a CSV file for Excel or Google Sheets.
+![Dashboard overview](docs/dashboard-overview.png)
 
-## Set it up (once)
-1. In Chrome, open `chrome://extensions`.
+## Install (once)
+1. Open `chrome://extensions` in Chrome.
 2. Turn on **Developer mode** (top right).
-3. Click **Load unpacked** and pick the `extension` folder from this project.
-4. Optional: pin the add-on from Chrome's puzzle-piece menu so its icon is always visible.
+3. Click **Load unpacked** and pick this project's `extension` folder.
 
-## Use it
-1. Sign in to ubereats.com in Chrome.
-2. Click the add-on's icon, then **Scan my orders**. It takes about 2 minutes. You can keep browsing; just leave the Uber Eats tab open.
-3. When it's done, your dashboard opens in a new tab.
+## Use
+1. Sign in at [ubereats.com](https://www.ubereats.com/ca/orders).
+2. Click the add-on's icon, then **Scan my orders**. It takes about 2 minutes, and you can close the small window meanwhile.
+3. When it's done, the dashboard opens in a new tab.
 
-In the add-on's small window:
-- **Stop** ends the scan early and keeps the orders read so far.
-- **Download CSV** saves your orders as a spreadsheet.
+<img src="docs/popup.png" alt="The add-on's window with totals by year and month" width="380">
+
+In the small window:
+- **Stop** ends the scan early and keeps what's read so far.
+- **Download CSV** saves every order as a spreadsheet.
 - **Open dashboard** reopens the charts.
 
-## Privacy
-It only reads your order list on ubereats.com. It doesn't collect your address, payment details or the driver's name, and nothing is uploaded.
+## What the dashboard shows
+Spending by month and year, food types, top restaurants, food vs. fees, tax and tips, and when you order most.
+
+![Food types, restaurants, where the money goes, and order times](docs/dashboard-habits.png)
 
 ## Problems?
-- **"Please Login and open the orders !!":** sign in to Uber Eats, open your Orders page, and scan again.
+- **"Please Login and open the orders !!":** sign in, open your Orders page, and scan again.
 - **Changed the files?** Click the reload arrow (↻) on the add-on in `chrome://extensions`.
 
 Made for the Canadian Uber Eats site (amounts in dollars).
