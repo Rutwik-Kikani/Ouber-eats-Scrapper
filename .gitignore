@@ -34,7 +34,9 @@ tmp/
 temp/
 *.log
 
-# Personal order data exported by the extension
+# Personal order data for the dashboard
+dashboard/data.local.js
+*.local.json
 ubereats-dashboard-data.json
 
 # Local test data (personal)

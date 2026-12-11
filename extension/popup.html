@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --fg:#111; --muted:#666; --line:#e5e5e5; --bg:#fff; --accent:#06c167; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#eee; --muted:#999; --line:#333; --bg:#1b1b1b; } }
+  body { font: 13px/1.4 system-ui, sans-serif; color:var(--fg); background:var(--bg); width:420px; margin:0; padding:12px; }
+  h1 { font-size:15px; margin:0 0 8px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 12px; font-weight:600; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  button.stop { background:#d33; }
+  .hidden { display:none; }
+  .partial { background:rgba(242,166,0,.15); border-radius:6px; padding:6px 8px; margin:6px 0; }
+  .partial button { margin-top:6px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+  #status { color:var(--muted); margin:6px 0; min-height:1.2em; }
+  .year { border:1px solid var(--line); border-radius:8px; margin:8px 0; }
+  .year summary { display:flex; justify-content:space-between; padding:8px 10px; cursor:pointer; font-weight:600; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { padding:4px 10px; border-top:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums; }
+  td:first-child, th:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:500; }
+  .grand { font-size:14px; font-weight:700; margin-top:8px; }
+</style>
+</head>
+<body>
+  <h1>Uber Eats spending</h1>
+  <div class="row">
+    <button id="scan">Scan my orders</button>
+    <button id="stop" class="stop hidden">Stop</button>
+    <button id="csv" class="secondary hidden" disabled>Download CSV</button>
+    <button id="open-dash" class="secondary hidden">Open dashboard</button>
+    <label><input type="checkbox" id="cancelled"> include cancelled</label>
+  </div>
+  <div id="status"></div>
+  <div id="out"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
