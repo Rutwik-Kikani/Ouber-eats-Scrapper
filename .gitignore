@@ -34,8 +34,10 @@ tmp/
 temp/
 *.log
 
-<<<<<<< HEAD
 # Personal order data exported by the extension
+# Personal order data for the dashboard
+dashboard/data.local.js
+*.local.json
 ubereats-dashboard-data.json
 
 # Local test data (personal)
@@ -46,4 +48,3 @@ test_data/
 dashboard/data.local.js
 *.local.json
 ubereats-dashboard-data.json
->>>>>>> 141aebe (Add Stop button, dashboard export, and local spending dashboard)
