@@ -44,3 +44,6 @@ test_data/
 
 # Chrome Web Store listing text and pictures (kept private)
 store/
+
+# Helper scripts (icons, store pictures, upload zip), kept local
+tools/
